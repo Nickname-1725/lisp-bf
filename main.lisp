@@ -25,6 +25,7 @@
                "普通解析器
                参数:   (s stream) 读取流
                        (instr-acc list) 指令列表积累器
+                       (jump-out-stack list) 用于存储跳出循环指令的栈结构
                返回值: 指令列表
                        是否 :eof"
                (declare (type stream s))
