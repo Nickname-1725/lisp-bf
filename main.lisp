@@ -93,7 +93,7 @@
          (write-char (code-char (data)) out)
          (run-IR-bf tape (cdr instr-ls) in out)))
       (in
-       (let ((read (read-char in)))
+       (let ((read (read-char in nil :eof)))
          (setf (data) (if (eq read :eof) 0 (char-code read))) ; 如果读到 :eof, 就存 0
          (run-IR-bf tape (cdr instr-ls) in out)))
       ((nil) ; 结束
@@ -106,7 +106,6 @@
                 (run-IR-bf tape (instr-jmp-z-jump-to (instr)) in out)
                 (run-IR-bf tape (instr-jmp-nz-jump-to (instr)) in out))))
          (t (error "错误: 未知的指令")))))))
-
 
 (defstruct bf-env
   (tape (make-tape-cell) :type tape-cell)
