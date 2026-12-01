@@ -126,7 +126,7 @@
   <编译> ::= ( compile )
   <执行> ::= ( run [ <输入流> <输出流> ]? )
              <输入流> ::= ( input [ :standard | ( from-string <字符字面量> )] )
-             <输出流> ::= ( output [ :standard | ( to-string ) ] ) 
+             <输出流> ::= ( output [ :standard | ( to-string ) ] )
 "
   (macrolet ((close-stream* (file-name) ``(close (bf-env-source-stream ,,file-name)))
              (close-read* (file-name) ``(close (bf-env-read-stream ,,file-name)))
@@ -209,5 +209,11 @@
   (clear)
   (load-src "[这是用来打印 Hello World 的程序]++++++++
 [>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.")
+  (compile)
+  (run (input :standard) (output :standard)))
+
+(with-bf *hello.bf*
+  (clear)
+  (load-src (from-file "brainfxxk-source/hello.bf"))
   (compile)
   (run (input :standard) (output :standard)))
