@@ -1,0 +1,8 @@
+*.lisp~
+*.fasl
+*.fas
+.#-emacs*
+*.o
+/config/
+/build/
+
