@@ -30,17 +30,17 @@
                (declare (type stream s))
                (case (read*)
                  (#\<
-                  (parser s (push '< instr-acc) jump-out-stack))
+                  (multiple-value-call #'parser s (push '< instr-acc) jump-out-stack))
                  (#\>
-                  (parser s (push '> instr-acc) jump-out-stack))
+                  (multiple-value-call #'parser s (push '> instr-acc) jump-out-stack))
                  (#\+
-                  (parser s (push '+ instr-acc) jump-out-stack))
+                  (multiple-value-call #'parser s (push '+ instr-acc) jump-out-stack))
                  (#\-
-                  (parser s (push '- instr-acc) jump-out-stack))
+                  (multiple-value-call #'parser s (push '- instr-acc) jump-out-stack))
                  (#\.
-                  (parser s (push 'out instr-acc) jump-out-stack))
+                  (multiple-value-call #'parser s (push 'out instr-acc) jump-out-stack))
                  (#\,
-                  (parser s (push 'in instr-acc) jump-out-stack))
+                  (multiple-value-call #'parser s (push 'in instr-acc) jump-out-stack))
                  (#\[
                   (let ((jump-instr (make-instr-jmp)))
                     (push jump-instr instr-acc)
@@ -59,11 +59,12 @@
                                 instr-ls)))
                     (values (reverse instr-acc) nil)))
                  (#\]
+                  (when (null jump-out-stack) (error "语法错误: 过早的 `]`"))
                   (values (reverse (push (pop jump-out-stack) instr-acc)) nil))
                  (:eof ; 结束
                   (values (reverse instr-acc) t))
                  (t ; 如果遇到意外字符, 当作注释直接忽略
-                  (parser s instr-acc jump-out-stack)))))
+                  (multiple-value-call #'parser s instr-acc jump-out-stack)))))
       (parser s))))
 
 (defmethod run-IR-bf ((tape tape-cell) (instr-ls list) (in stream) (out stream))
