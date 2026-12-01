@@ -6,7 +6,7 @@
   (nz-jump-to '() :type list)
   (z-jump-to '() :type list))
 (deftype IR-instr () `(or (member > < + - in out)
-                          instr-jmpnz))
+                          instr-jmp))
 
 (defstruct tape-cell
   (elem 0 :type cell-elem)
@@ -95,7 +95,7 @@
        (let ((read (read-char in)))
          (setf (data) (if (eq read :eof) 0 (char-code read))) ; 如果读到 :eof, 就存 0
          (run-IR-bf tape (cdr instr-ls) in out)))
-      ('nil ; 结束
+      ((nil) ; 结束
        nil)
       (t
        (typecase (instr)
