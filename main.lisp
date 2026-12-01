@@ -109,13 +109,105 @@
 
 (defstruct bf-env
   (tape (make-tape-cell) :type tape-cell)
-  (source-string (make-string-input-stream)    :type string)
-  (IR-instr-ls '() :type list)
-  (read-buff     (make-string-input-stream "") :type stream)
-  (write-buf   f (make-string-output-stream)   :type stream))
+  (source-stream (make-string-input-stream "") :type stream)
+  (IR-instr-ls   '()                           :type list)
+  (read-stream   (make-string-input-stream "") :type stream)
+  (write-stream  (make-string-output-stream)   :type stream))
 
-(let ((in (make-string-input-stream "aaaaaaa"))
-      (s (make-string-input-stream "[这是用来打印 Hello World 的程序]++++++++
-[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."
-                                   )))
-  (run-IR-bf (make-tape-cell) (bf-parser s) in *standard-output*))
+(defmacro with-bf (file-name &rest clauses)
+  "DSL: 用来模拟加载源文件, 编译, 执行
+  <完整调用> ::= ( with-bf <变量名>
+                  { <命令> } + )
+  <命令> ::= <加载> | <重置上下文> | <编译> | <执行>
+  <加载> ::= ( load-src <加载来源> )
+             <加载来源> ::= <源码字符字面量> | ( from-file <文件名> )
+                         | ( from-string <源码字符字面量> )
+  <重置上下文> ::= ( clear )
+  <编译> ::= ( compile )
+  <执行> ::= ( run [ <输入流> <输出流> ]? )
+             <输入流> ::= ( input [ :standard | ( from-string <字符字面量> )] )
+             <输出流> ::= ( output [ :standard | ( to-string ) ] ) 
+"
+  (macrolet ((close-stream* (file-name) ``(close (bf-env-source-stream ,,file-name)))
+             (close-read* (file-name) ``(close (bf-env-read-stream ,,file-name)))
+             (close-write* (file-name) ``(close (bf-env-write-stream ,,file-name))))
+    `(progn
+       ,@(loop for clause in clauses
+               collect
+               (case (car clause)
+                 (load-src
+                  (destructuring-bind (_ source) clause
+                    (declare (ignore _))
+                    (if (stringp source)
+                        `(progn
+                           ,(close-stream* file-name) ; 先关后开
+                           (setf (bf-env-source-stream ,file-name)
+                                 (make-string-input-stream ,source)))
+                        (case (car source)
+                          (from-file
+                           (destructuring-bind (_ filename) source
+                             (declare (ignore _))
+                             `(progn
+                                ,(close-stream* file-name) ; 先关后开
+                                (setf (bf-env-source-stream ,file-name)
+                                      (open ,filename :direction :input)))))
+                          (from-string
+                           (destructuring-bind (_ string) source
+                             (declare (ignore _))
+                             `(progn
+                                ,(close-stream* file-name) ; 先关后开
+                                (setf (bf-env-source-stream ,file-name)
+                                      (make-string-input-stream ,string)))))
+                          (t (error "错误: 错误的加载源文件指令"))))))
+                 (clear
+                  `(progn
+                     ,(close-stream* file-name)
+                     ,(close-read* file-name)
+                     ,(close-write* file-name)
+                     (setf ,file-name (make-bf-env))))
+                 (compile
+                  (destructuring-bind (_) clause
+                    (declare (ignore _))
+                    `(setf (bf-env-IR-instr-ls ,file-name)
+                           (bf-parser (bf-env-source-stream ,file-name)))))
+                 (run
+                  (if (eq 1 (length clause))
+                      `(run-IR-bf (bf-env-tape ,file-name) (bf-env-IR-instr-ls ,file-name)
+                                  *standard-input* *standard-output*)
+                      (destructuring-bind (_ input output) clause
+                        (declare (ignore _))
+                        (let ((in (case (cadr input)
+                                    (:standard `*standard-input*)
+                                    (t
+                                     (destructuring-bind (option string) (cadr input)
+                                       (case option
+                                         (from-string
+                                          `(progn
+                                             ,(close-read* file-name) ; 先关后开
+                                             (setf (bf-env-read-stream ,file-name)
+                                                   (make-string-input-stream ,string))))
+                                         (t (error "错误: 意外的输入流指令 ~a" option)))))))
+                              (out (case (cadr output)
+                                     (:standard `*standard-output*)
+                                     (t
+                                      (destructuring-bind (option) (cadr output)
+                                        (case option
+                                          (to-string
+                                           `(progn
+                                              ,(close-write* file-name) ; 先关后开
+                                              (setf (bf-env-write-stream ,file-name)
+                                                    (make-string-output-stream))))
+                                          (t (error "错误: 意外地输出流指令 ~a" option))))))))
+                          `(run-IR-bf (bf-env-tape ,file-name) (bf-env-IR-instr-ls ,file-name)
+                                      ,in ,out)))))
+                 (t (error "错误: 未知指令~a" (car clause)))))
+     ,(close-stream* file-name)))) ; 关闭流
+
+(defparameter *hello.bf* (make-bf-env))
+
+(with-bf *hello.bf*
+  (clear)
+  (load-src "[这是用来打印 Hello World 的程序]++++++++
+[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.")
+  (compile)
+  (run (input :standard) (output :standard)))
